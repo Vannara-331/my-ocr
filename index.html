@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khmer OCR Web App</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        body { font-family: 'Khmer OS Battambang', Arial, sans-serif; background-color: #f0f2f5; padding: 20px; text-align: center; }
+        .app-container { max-width: 500px; margin: auto; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        h2 { color: #27ae60; margin-bottom: 20px; }
+        #output { width: 100%; height: 200px; margin-top: 15px; padding: 12px; border: 2px solid #eee; border-radius: 8px; white-space: pre-wrap; text-align: left; overflow-y: auto; background: #fafafa; box-sizing: border-box; font-size: 15px; }
+        select, input { width: 100%; padding: 10px; margin-bottom: 15px; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; }
+        .btn-copy { background-color: #27ae60; color: white; border: none; padding: 12px 25px; border-radius: 8px; cursor: pointer; font-size: 16px; margin-top: 15px; width: 100%; display: none; }
+        .btn-copy:active { background-color: #1e8449; }
+        #status { color: #e67e22; font-weight: bold; margin: 10px 0; min-height: 20px; }
+        img { max-width: 100%; border-radius: 8px; display: none; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <h2>អានអក្សរពីរូបភាព</h2>
+    
+    <label>ជ្រើសរើសភាសា៖</label>
+    <select id="lang">
+        <option value="khm+eng">ភាសាខ្មែរ + English</option>
+        <option value="khm">ភាសាខ្មែរ (Khmer)</option>
+        <option value="eng">English</option>
+    </select>
+
+    <input type="file" id="imageInput" accept="image/*">
+    <img id="preview" src="#" alt="Preview">
+    
+    <div id="status"></div>
+    <div id="output" placeholder="អត្ថបទដែលអានបាន..."></div>
+    
+    <button id="copyBtn" class="btn-copy" onclick="copyToClipboard()">ចម្លងអត្ថបទទុក</button>
+</div>
+
+<script>
+    // Register Service Worker for PWA
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+    }
+
+    const imageInput = document.getElementById('imageInput');
+    const preview = document.getElementById('preview');
+    const output = document.getElementById('output');
+    const status = document.getElementById('status');
+    const copyBtn = document.getElementById('copyBtn');
+
+    imageInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (f) => {
+            preview.src = f.target.result;
+            preview.style.display = 'block';
+            doOCR(f.target.result);
+        };
+        reader.readAsDataURL(file);
+    });
+
+    async function doOCR(image) {
+        const selectedLang = document.getElementById('lang').value;
+        status.innerText = "កំពុងអាន... សូមរង់ចាំ";
+        output.innerText = "";
+        copyBtn.style.display = "none";
+
+        try {
+            const result = await Tesseract.recognize(image, selectedLang, {
+                logger: m => {
+                    if (m.status === 'recognizing text') {
+                        status.innerText = កំពុងដំណើរការ៖ ${Math.round(m.progress * 100)}%;
+                    }
+                }
+            });
+
+            status.innerText = "អានរួចរាល់!";
+            output.innerText = result.data.text;
+            if(result.data.text.trim().length > 0) {
+                copyBtn.style.display = "block";
+            }
+        } catch (e) {
+            status.innerText = "កំហុស៖ មិនអាចអានរូបភាពនេះបានទេ។";
+        }
+    }
+
+    function copyToClipboard() {
+        navigator.clipboard.writeText(output.innerText).then(() => {
+            alert("បានចម្លងអត្ថបទរួចរាល់!");
+        });
+    }
+</script>
+
+</body>
+</html>
